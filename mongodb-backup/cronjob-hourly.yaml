@@ -1,0 +1,144 @@
+# File: mongodb-backup/cronjob-hourly.yaml
+# ==========================================
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mongodb-backup-hourly
+  namespace: mongodb-backup
+  labels:
+    app: mongodb-backup
+    schedule: hourly
+spec:
+  schedule: "0 * * * *"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app: mongodb-backup
+            schedule: hourly
+        spec:
+          serviceAccountName: mongodb-backup
+          restartPolicy: OnFailure
+          tolerations:
+            - key: "node"
+              value: "app"
+              operator: "Equal"
+              effect: "NoSchedule"
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: node
+                        operator: In
+                        values:
+                          - app
+          initContainers:
+            - name: test-connections
+              image: mongo:7.0
+              command: ["/bin/bash", "/scripts/test-connections.sh"]
+              env:
+                # S3 configuration
+                - name: S3_ENDPOINT
+                  value: "https://s3.aws"
+                - name: S3_BUCKET
+                  value: "backup-production-mongodb"
+                
+                # MongoDB configuration
+                - name: MONGODB_HOST
+                  value: "mongodb-0.mongodb-headless.mongodb.svc.cluster.local"
+                - name: MONGODB_PORT
+                  value: "27017"
+                - name: MONGODB_REPLICA_SET
+                  value: "rs0"
+                - name: MONGODB_AUTH_DB
+                  value: "admin"
+                - name: MONGODB_USER
+                  value: "root"
+                - name: MONGODB_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: mongodb-auth
+                      key: mongodb-root-password
+              volumeMounts:
+                - name: backup-script
+                  mountPath: /scripts
+                - name: aws-credentials
+                  mountPath: /root/.aws
+              resources:
+                requests:
+                  memory: "128Mi"
+                  cpu: "50m"
+                limits:
+                  memory: "256Mi"
+                  cpu: "200m"
+          containers:
+            - name: mongodb-backup
+              image: mongo:7.0
+              command: ["/bin/bash", "/scripts/backup-script.sh"]
+              env:
+                # Backup configuration
+                - name: BACKUP_TYPE
+                  value: "hourly"
+                - name: DBS_TO_BACKUP
+                  value: "admin,management,security,userprofile,payment"
+                
+                # S3 configuration
+                - name: S3_ENDPOINT
+                  value: "https://s3.aws"
+                - name: S3_BUCKET
+                  value: "backup-production-mongodb"
+                - name: S3_PREFIX
+                  value: "mongodump"
+                
+                # MongoDB configuration
+                - name: MONGODB_HOST
+                  value: "mongodb-0.mongodb-headless.mongodb.svc.cluster.local"
+                - name: MONGODB_PORT
+                  value: "27017"
+                - name: MONGODB_REPLICA_SET
+                  value: "rs0"
+                - name: MONGODB_AUTH_DB
+                  value: "admin"
+                - name: MONGODB_USER
+                  value: "root"
+                - name: MONGODB_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: mongodb-auth
+                      key: mongodb-root-password
+              volumeMounts:
+                - name: backup-script
+                  mountPath: /scripts
+                - name: aws-credentials
+                  mountPath: /root/.aws
+              resources:
+                requests:
+                  memory: "256Mi"
+                  cpu: "100m"
+                limits:
+                  memory: "512Mi"
+                  cpu: "500m"
+          volumes:
+            - name: backup-script
+              configMap:
+                name: mongodb-backup-scripts
+                items:
+                  - key: backup-script.sh
+                    path: backup-script.sh
+                    mode: 0755
+                  - key: test-connections.sh
+                    path: test-connections.sh
+                    mode: 0755
+            - name: aws-credentials
+              secret:
+                secretName: s3-secrets
+                items:
+                  - key: s3
+                    path: s3

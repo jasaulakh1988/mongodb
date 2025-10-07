@@ -1,0 +1,179 @@
+# File: clusters/production/mongodb-backup/configmap.yaml
+# ==========================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mongodb-backup-scripts
+  namespace: mongodb-backup
+  labels:
+    app: mongodb-backup
+data:
+  test-connections.sh: |
+    #!/bin/bash
+    set -e
+    
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] =============================================="
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] Testing Connections"
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] =============================================="
+    
+    # Install AWS CLI
+    if ! command -v aws &> /dev/null; then
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] Installing AWS CLI..."
+        apt-get update -qq && apt-get install -y -qq awscli > /dev/null 2>&1
+    fi
+    
+    # Load AWS credentials
+    if [ -f /root/.aws/cloud ]; then
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] Loading AWS credentials..."
+        export AWS_ACCESS_KEY_ID=$(grep -E '^aws_access_key_id\s*=' /root/.aws/cloud | cut -d'=' -f2 | tr -d ' ' | head -1)
+        export AWS_SECRET_ACCESS_KEY=$(grep -E '^aws_secret_access_key\s*=' /root/.aws/cloud | cut -d'=' -f2 | tr -d ' ' | head -1)
+    fi
+    
+    if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] ERROR: Failed to extract AWS credentials"
+        exit 1
+    fi
+    
+    # Test MongoDB
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] Testing MongoDB connection..."
+    if mongosh \
+        --host "${MONGODB_HOST}" \
+        --port "${MONGODB_PORT}" \
+        --username "${MONGODB_USER}" \
+        --password "${MONGODB_PASSWORD}" \
+        --authenticationDatabase "${MONGODB_AUTH_DB}" \
+        --quiet \
+        --eval "db.adminCommand('ping')" > /dev/null 2>&1; then
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] ✓ MongoDB connection successful"
+    else
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] ERROR: Failed to connect to MongoDB"
+        exit 1
+    fi
+    
+    # Test S3
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] Testing S3 connection..."
+    if aws s3 ls "s3://${S3_BUCKET}/" --endpoint-url="${S3_ENDPOINT}" > /dev/null 2>&1; then
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] ✓ S3 connection successful"
+    else
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] ERROR: Failed to connect to S3"
+        exit 1
+    fi
+    
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] =============================================="
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] All connection tests passed!"
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] =============================================="
+    exit 0
+  
+  backup-script.sh: |
+    #!/bin/bash
+    set -e
+    
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] Installing AWS CLI..."
+    if ! command -v aws &> /dev/null; then
+        apt-get update -qq && apt-get install -y -qq awscli > /dev/null 2>&1
+    fi
+    
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] Loading AWS credentials..."
+    if [ -f /root/.aws/cloud ]; then
+        export AWS_ACCESS_KEY_ID=$(grep -E '^aws_access_key_id\s*=' /root/.aws/cloud | cut -d'=' -f2 | tr -d ' ' | head -1)
+        export AWS_SECRET_ACCESS_KEY=$(grep -E '^aws_secret_access_key\s*=' /root/.aws/cloud | cut -d'=' -f2 | tr -d ' ' | head -1)
+    fi
+    
+    if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] ERROR: Failed to load AWS credentials"
+        exit 1
+    fi
+    
+    # Variables
+    TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+    DATE_DIR=$(date +%Y%m%d)
+    
+    if [ -z "$DBS_TO_BACKUP" ]; then
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] ERROR: DBS_TO_BACKUP not set"
+        exit 1
+    fi
+    
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] =============================================="
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] MongoDB ${BACKUP_TYPE} Backup Started"
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] =============================================="
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] Databases: ${DBS_TO_BACKUP}"
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] S3: s3://${S3_BUCKET}/${S3_PREFIX}/${DATE_DIR}/"
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] =============================================="
+    
+    # Create temp directory
+    TEMP_DIR=$(mktemp -d)
+    trap "rm -rf ${TEMP_DIR}" EXIT
+    
+    # Convert comma-separated list to array
+    IFS=',' read -ra DBS <<< "$DBS_TO_BACKUP"
+    TOTAL_DBS=${#DBS[@]}
+    BACKUP_COUNT=0
+    FAILED_COUNT=0
+    
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] Starting backup of ${TOTAL_DBS} database(s)..."
+    echo ""
+    
+    # Backup each database
+    for DB in "${DBS[@]}"; do
+        DB=$(echo "$DB" | xargs)
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] [${DB}] Starting backup..."
+        
+        BACKUP_FILE="${DB}-${TIMESTAMP}.gz"
+        BACKUP_PATH="${TEMP_DIR}/${BACKUP_FILE}"
+        S3_PATH="s3://${S3_BUCKET}/${S3_PREFIX}/${DATE_DIR}/${BACKUP_FILE}"
+        
+        START_TIME=$(date +%s)
+        
+        # Run mongodump
+        if mongodump \
+            --host="${MONGODB_HOST}" \
+            --port="${MONGODB_PORT}" \
+            --username="${MONGODB_USER}" \
+            --password="${MONGODB_PASSWORD}" \
+            --authenticationDatabase="${MONGODB_AUTH_DB}" \
+            --db="${DB}" \
+            --gzip \
+            --archive="${BACKUP_PATH}" \
+            --quiet 2>&1; then
+            
+            END_TIME=$(date +%s)
+            DURATION=$((END_TIME - START_TIME))
+            
+            echo "[$(date +'%Y-%m-%d %H:%M:%S')] [${DB}] ✓ Dump completed (${DURATION}s)"
+            
+            # Upload to S3
+            echo "[$(date +'%Y-%m-%d %H:%M:%S')] [${DB}] Uploading to S3..."
+            
+            if aws s3 cp "${BACKUP_PATH}" "${S3_PATH}" \
+                --endpoint-url="${S3_ENDPOINT}" \
+                --only-show-errors 2>&1; then
+                
+                echo "[$(date +'%Y-%m-%d %H:%M:%S')] [${DB}] ✓ Upload successful"
+                BACKUP_COUNT=$((BACKUP_COUNT + 1))
+            else
+                echo "[$(date +'%Y-%m-%d %H:%M:%S')] [${DB}] ✗ Upload failed"
+                FAILED_COUNT=$((FAILED_COUNT + 1))
+            fi
+        else
+            echo "[$(date +'%Y-%m-%d %H:%M:%S')] [${DB}] ✗ Dump failed"
+            FAILED_COUNT=$((FAILED_COUNT + 1))
+        fi
+        
+        echo ""
+    done
+    
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] =============================================="
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] Backup Summary"
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] =============================================="
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] Total databases: ${TOTAL_DBS}"
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] Successful: ${BACKUP_COUNT}"
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] Failed: ${FAILED_COUNT}"
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] =============================================="
+    
+    if [ $FAILED_COUNT -gt 0 ]; then
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] ERROR: Backup completed with failures"
+        exit 1
+    fi
+    
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] ✓ All backups completed successfully!"
+    exit 0

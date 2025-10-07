@@ -1,0 +1,32 @@
+# File: mongodb-backup/rbac.yaml
+# ==========================================
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mongodb-backup
+  namespace: mongodb-backup
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mongodb-backup-secret-reader
+  namespace: mongodb
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["mongodb-auth"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mongodb-backup-secret-reader
+  namespace: mongodb
+subjects:
+  - kind: ServiceAccount
+    name: mongodb-backup
+    namespace: mongodb-backup
+roleRef:
+  kind: Role
+  name: mongodb-backup-secret-reader
+  apiGroup: rbac.authorization.k8s.io

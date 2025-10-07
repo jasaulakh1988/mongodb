@@ -1,0 +1,9 @@
+# File: mongodb-backup/kustomization.yaml
+# ==========================================
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - configmap.yaml
+  - cronjob-hourly.yaml
+  - cronjob-daily.yaml
+  - rbac.yaml
