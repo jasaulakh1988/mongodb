@@ -37,16 +37,16 @@ python3 scripts/k8s_mongodb_restore.py \
 
 ### 1. Restore Full Database (New Name)
 
-Restore `payment` database from backup as `payment-restored`:
+Restore `db_name` database from backup as `db_name-restored`:
 
 ```bash
 python3 scripts/k8s_mongodb_restore.py \
   -n mongodb \
-  -d payment-restored \
-  --source-db payment \
-  --s3 s3://backup-production-mongodb/mongodump/20251009/payment-20251009-090448.gz \
-  --profile velero-ovh \
-  --endpoint-url https://s3.gra.perf.cloud.ovh.net \
+  -d db_name-restored \
+  --source-db db_name \
+  --s3 s3://backup-production-mongodb/mongodump/20251009/db_name-20251009.gz \
+  --profile aws_config_name \
+  --endpoint-url https://s3.ovh.net \
   --mongo-user root \
   --mongo-password 'mongo'
 ```
@@ -57,44 +57,44 @@ python3 scripts/k8s_mongodb_restore.py \
 
 ### 2. Restore Specific Collection
 
-Restore only `user_payments` collection:
+Restore only `user_db_names` collection:
 
 ```bash
 python3 scripts/k8s_mongodb_restore.py \
   -n mongodb \
-  -d payment-restored \
-  -c user_payments \
-  --source-db payment \
-  --s3 s3://backup-production-mongodb/mongodump/20251009/payment-20251009-090448.gz \
-  --profile velero-ovh \
-  --endpoint-url https://s3.gra.perf.cloud.ovh.net \
+  -d db_name-restored \
+  -c user_db_names \
+  --source-db db_name \
+  --s3 s3://backup-production-mongodb/mongodump/20251009/db_name-20251009.gz \
+  --profile aws_config_name \
+  --endpoint-url https://s3.ovh.net \
   --mongo-user root \
   --mongo-password 'mongo'
 ```
 
-**Result:** Restores 10,217 documents in `user_payments` collection only
+**Result:** Restores 10,217 documents in `user_db_names` collection only
 
 ---
 
 ### 3. Restore Collection with New Name
 
-Restore `user_payments` as `user_payments_backup`:
+Restore `user_db_names` as `user_db_names_backup`:
 
 ```bash
 python3 scripts/k8s_mongodb_restore.py \
   -n mongodb \
-  -d payment-restored \
-  -c user_payments_backup \
-  --source-db payment \
-  --source-collection user_payments \
-  --s3 s3://backup-production-mongodb/mongodump/20251009/payment-20251009-090448.gz \
-  --profile velero-ovh \
-  --endpoint-url https://s3.gra.perf.cloud.ovh.net \
+  -d db_name-restored \
+  -c user_db_names_backup \
+  --source-db db_name \
+  --source-collection user_db_names \
+  --s3 s3://backup-production-mongodb/mongodump/20251009/db_name-20251009.gz \
+  --profile aws_config_name \
+  --endpoint-url https://s3.ovh.net \
   --mongo-user root \
   --mongo-password 'mongo'
 ```
 
-**Result:** Creates new collection `user_payments_backup` with 10,217 documents
+**Result:** Creates new collection `user_db_names_backup` with 10,217 documents
 
 ---
 
@@ -103,16 +103,16 @@ python3 scripts/k8s_mongodb_restore.py \
 ```bash
 python3 scripts/k8s_mongodb_restore.py \
   -n mongodb \
-  -d payment-restored \
-  --source-db payment \
-  --s3 s3://backup-production-mongodb/mongodump/20251009/payment-20251009-090448.gz \
-  --profile velero-ovh \
-  --endpoint-url https://s3.gra.perf.cloud.ovh.net \
+  -d db_name-restored \
+  --source-db db_name \
+  --s3 s3://backup-production-mongodb/mongodump/20251009/db_name-20251009.gz \
+  --profile aws_config_name \
+  --endpoint-url https://s3.ovh.net \
   --mongo-user root \
   --mongo-password 'mongo'
 ```
 
-**Prompt:** `Database 'payment-restored' already exists! Do you want to overwrite it? (yes/no):`
+**Prompt:** `Database 'db_name-restored' already exists! Do you want to overwrite it? (yes/no):`
 
 ---
 
@@ -123,10 +123,10 @@ python3 scripts/k8s_mongodb_restore.py \
 ```bash
 python3 scripts/k8s_mongodb_restore.py \
   -n mongodb \
-  -d payment \
-  --s3 s3://backup-production-mongodb/mongodump/20251009/payment-20251009-090448.gz \
-  --profile velero-ovh \
-  --endpoint-url https://s3.gra.perf.cloud.ovh.net \
+  -d db_name \
+  --s3 s3://backup-production-mongodb/mongodump/20251009/db_name-20251009.gz \
+  --profile aws_config_name \
+  --endpoint-url https://s3.ovh.net \
   --mongo-user root \
   --mongo-password 'mongo'
 ```
@@ -138,8 +138,8 @@ python3 scripts/k8s_mongodb_restore.py \
 ```bash
 python3 scripts/k8s_mongodb_restore.py \
   -n mongodb \
-  -d payment-restored \
-  --backup /path/to/local/payment-20251009-090448.gz \
+  -d db_name-restored \
+  --backup /path/to/local/db_name-20251009.gz \
   --mongo-user root \
   --mongo-password 'mongo'
 ```
@@ -151,11 +151,11 @@ python3 scripts/k8s_mongodb_restore.py \
 ```bash
 python3 scripts/k8s_mongodb_restore.py \
   -n mongodb \
-  -d payment-restored \
-  --source-db payment \
-  --s3 s3://backup-production-mongodb/mongodump/20251009/payment-20251009-090448.gz \
-  --profile velero-ovh \
-  --endpoint-url https://s3.gra.perf.cloud.ovh.net
+  -d db_name-restored \
+  --source-db db_name \
+  --s3 s3://backup-production-mongodb/mongodump/20251009/db_name-20251009.gz \
+  --profile aws_config_name \
+  --endpoint-url https://s3.ovh.net
 ```
 
 ---
@@ -165,11 +165,11 @@ python3 scripts/k8s_mongodb_restore.py \
 ```bash
 python3 scripts/k8s_mongodb_restore.py \
   -n mongodb \
-  -d payment-restored \
-  --source-db payment \
-  --s3 s3://backup-production-mongodb/mongodump/20251009/payment-20251009-090448.gz \
-  --profile velero-ovh \
-  --endpoint-url https://s3.gra.perf.cloud.ovh.net \
+  -d db_name-restored \
+  --source-db db_name \
+  --s3 s3://backup-production-mongodb/mongodump/20251009/db_name-20251009.gz \
+  --profile aws_config_name \
+  --endpoint-url https://s3.ovh.net \
   --mongo-user root \
   --mongo-password 'mongo' \
   --skip-confirm
@@ -182,11 +182,11 @@ python3 scripts/k8s_mongodb_restore.py \
 ```bash
 python3 scripts/k8s_mongodb_restore.py \
   -n mongodb \
-  -d payment-restored \
-  --source-db payment \
-  --s3 s3://backup-production-mongodb/mongodump/20251009/payment-20251009-090448.gz \
-  --profile velero-ovh \
-  --endpoint-url https://s3.gra.perf.cloud.ovh.net \
+  -d db_name-restored \
+  --source-db db_name \
+  --s3 s3://backup-production-mongodb/mongodump/20251009/db_name-20251009.gz \
+  --profile aws_config_name \
+  --endpoint-url https://s3.ovh.net \
   --mongo-user root \
   --mongo-password 'mongo' \
   --dry-run
@@ -202,8 +202,8 @@ python3 scripts/k8s_mongodb_restore.py \
 python3 scripts/k8s_mongodb_restore.py \
   -n mongodb -d my-database \
   --s3 s3://backup-production-mongodb/mongodump/20251009/backup.gz \
-  --profile velero-ovh \
-  --endpoint-url https://s3.gra.perf.cloud.ovh.net \
+  --profile aws_config_name \
+  --endpoint-url https://s3.ovh.net \
   --mongo-user root --mongo-password 'password'
 ```
 
@@ -315,10 +315,10 @@ kubectl exec -it -n mongodb mongodb-0 -- mongosh -u root -p 'mongo' --authentica
 **Inside shell:**
 ```javascript
 show dbs                              // List databases
-use payment-restored                  // Switch database
+use db_name-restored                  // Switch database
 show collections                      // List collections
-db.user_payments.countDocuments()     // Count documents
-db.user_payments.findOne()            // View sample
+db.user_db_names.countDocuments()     // Count documents
+db.user_db_names.findOne()            // View sample
 exit                                  // Exit
 ```
 
@@ -331,17 +331,17 @@ kubectl exec -n mongodb mongodb-0 -- mongosh -u root -p 'mongo' --authentication
 
 **List collections:**
 ```bash
-kubectl exec -n mongodb mongodb-0 -- mongosh -u root -p 'mongo' --authenticationDatabase admin payment-restored --quiet --eval 'db.getCollectionNames()'
+kubectl exec -n mongodb mongodb-0 -- mongosh -u root -p 'mongo' --authenticationDatabase admin db_name-restored --quiet --eval 'db.getCollectionNames()'
 ```
 
 **Count documents:**
 ```bash
-kubectl exec -n mongodb mongodb-0 -- mongosh -u root -p 'mongo' --authenticationDatabase admin payment-restored --quiet --eval 'db.user_payments.countDocuments()'
+kubectl exec -n mongodb mongodb-0 -- mongosh -u root -p 'mongo' --authenticationDatabase admin db_name-restored --quiet --eval 'db.user_db_names.countDocuments()'
 ```
 
 **Collection stats:**
 ```bash
-kubectl exec -n mongodb mongodb-0 -- mongosh -u root -p 'mongo' --authenticationDatabase admin payment-restored --quiet --eval 'db.getCollectionNames().forEach(function(col) { print(col + ": " + db[col].countDocuments() + " documents") })'
+kubectl exec -n mongodb mongodb-0 -- mongosh -u root -p 'mongo' --authenticationDatabase admin db_name-restored --quiet --eval 'db.getCollectionNames().forEach(function(col) { print(col + ": " + db[col].countDocuments() + " documents") })'
 ```
 
 ---
@@ -407,10 +407,10 @@ python3 scripts/k8s_mongodb_restore.py ... --mongo-password "$MONGO_PASSWORD"
 
 ```bash
 # Configure AWS profile
-aws configure --profile velero-ovh
+aws configure --profile aws_config_name
 
 # Use in script
---profile velero-ovh
+--profile aws_config_name
 ```
 
 ---
@@ -463,13 +463,13 @@ A: No, this is for self-hosted MongoDB in Kubernetes only.
 [15:36:54] [SUCCESS] Downloaded backup file (43.32 MB)
 [15:36:55] [INFO] Not a tar archive - detected mongodump --archive format
 [15:39:20] [SUCCESS] Backup copied to pod
-[15:39:25] [WARNING] Database 'payment-restored' already exists!
+[15:39:25] [WARNING] Database 'db_name-restored' already exists!
 Do you want to overwrite it? (yes/no): yes
-[15:39:52] [SUCCESS] Database 'payment-restored' restored successfully
-[15:40:01] [SUCCESS] Database 'payment-restored' collections: [
+[15:39:52] [SUCCESS] Database 'db_name-restored' restored successfully
+[15:40:01] [SUCCESS] Database 'db_name-restored' collections: [
   'ip_vats',
   'star_member_plans',
-  'user_payments',
+  'user_db_names',
   'user_subscription_events',
   'user_vats',
   'user_subscriptions',
